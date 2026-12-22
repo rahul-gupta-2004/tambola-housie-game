@@ -131,6 +131,8 @@ export default function App() {
   const [tab, setTab] = useState('game');
   const [view, setView] = useState('player');
   const [sideBet, setSideBet] = useState(null);
+  const [autoDraw, setAutoDraw] = useState(false);
+  const [rollFace, setRollFace] = useState(null);
   const [owned, setOwned] = useState(null);
   const rollTimer = useRef(null);
 
@@ -144,6 +146,29 @@ export default function App() {
   );
 
   useEffect(() => () => clearTimeout(rollTimer.current), []);
+
+  useEffect(() => {
+    if (!autoDraw || screen !== 'game' || rolling || !remaining.length || claims.fullhouse) return;
+    const timer = setTimeout(drawNumber, 2000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoDraw, screen, rolling, remaining, called, claims.fullhouse]);
+
+  useEffect(() => {
+    if (screen === 'game' && called.length > 0 && called.length % 12 === 0 && !claims.fullhouse) {
+      setAutoDraw(false);
+      const timer = setTimeout(() => setTab('fun'), 900);
+      return () => clearTimeout(timer);
+    }
+  }, [called.length, screen, claims.fullhouse]);
+
+  useEffect(() => {
+    if (claims.fullhouse) {
+      setAutoDraw(false);
+      const timer = setTimeout(() => setTab('summary'), 1600);
+      return () => clearTimeout(timer);
+    }
+  }, [claims.fullhouse]);
 
   function startGame() {
     const cost = ticketCount * 100;
@@ -164,6 +189,7 @@ export default function App() {
     setClaimLog([]);
     setSideBet(null);
     setOwned(null);
+    setAutoDraw(false);
     setTab('game');
     setScreen('game');
     setMessage(`${name.trim().toLowerCase() || 'player'} is in. host, draw the first number.`);
@@ -178,7 +204,12 @@ export default function App() {
   function drawNumber() {
     if (!remaining.length || rolling) return;
     setRolling(true);
+    const ticker = setInterval(() => {
+      setRollFace(remaining[Math.floor(Math.random() * remaining.length)]);
+    }, 70);
     rollTimer.current = setTimeout(() => {
+      clearInterval(ticker);
+      setRollFace(null);
       const [number, ...rest] = remaining;
       const nextCalled = [...called, number];
       setRemaining(rest);
@@ -235,6 +266,8 @@ export default function App() {
     setTicketMiniWin({});
     setBogeys(0);
     setClaimLog([]);
+    setAutoDraw(false);
+    setTab('game');
     setScreen('home');
     setMessage('pick your tickets and jump in.');
   }
@@ -283,6 +316,16 @@ export default function App() {
     (ticket) => ticket.flat().filter(Boolean).filter((n) => calledSet.has(n)).length >= 14
   );
 
+  const readyPrizeCount = PRIZES.filter(
+    (prize) =>
+      !claims[prize.id] &&
+      tickets.some(
+        (ticket, index) =>
+          prizeReady(prize.id, ticket, calledSet, golden) &&
+          (prize.id === 'fullhouse' || !ticketMiniWin[index])
+      )
+  ).length;
+
   const isMarked = (number) =>
     Boolean(number) &&
     (autoMarkOn ? calledSet.has(number) : manualMarks.has(number));
@@ -290,7 +333,7 @@ export default function App() {
   return (
     <div className="relative min-h-dvh font-body text-navy">
       <Doodles />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col bg-white/85 shadow-[0_24px_70px_rgba(11,79,113,0.28)] backdrop-blur sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:rounded-[2rem] sm:ring-1 sm:ring-sky-200 overflow-hidden">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col bg-white/85 shadow-[0_24px_70px_rgba(11,79,113,0.28)] backdrop-blur sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:rounded-[2rem] sm:ring-1 sm:ring-sky-200 overflow-clip">
         <header className="relative bg-gradient-to-r from-sky-300 via-skysoft to-sky-300 px-5 pb-5 pt-4">
           <div className="flex items-start justify-between">
             <button
@@ -302,7 +345,7 @@ export default function App() {
               ←
             </button>
             <motion.div
-              initial={{ y: -30, opacity: 0 }}
+              initial={{ y: -30, }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 160, damping: 14 }}
               className="-mb-8"
@@ -311,18 +354,25 @@ export default function App() {
             </motion.div>
             <div className="flex items-center gap-1.5 rounded-full bg-deep/90 py-1 pl-1 pr-3 text-sm font-extrabold text-white shadow">
               <Coin className="h-6 w-6 text-xs" />
-              {coins}
+              <motion.span
+                  key={coins}
+                  initial={{ y: 10, }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -10, }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                >
+                  {coins}
+                </motion.span>
             </div>
           </div>
         </header>
 
-        <AnimatePresence mode="wait">
-          {screen === 'home' ? (
+        {screen === 'home' ? (
             <motion.main
               key="home"
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -40 }}
+              initial={{ y: 16 }}
+              animate={{ y: 0 }}
+              
               transition={{ duration: 0.28 }}
               className="flex flex-1 flex-col px-6 pb-8 pt-12"
             >
@@ -331,7 +381,7 @@ export default function App() {
               <div className="mt-5 flex items-center justify-center gap-6">
                 <div className="text-center">
                   <p className="text-2xl">🏆</p>
-                  <p className="text-sm font-extrabold text-coraldeep">0</p>
+                  <p className="text-sm font-extrabold text-coraldeep">6/6 modules</p>
                 </div>
                 <motion.div
                   animate={{ y: [0, -6, 0] }}
@@ -401,16 +451,55 @@ export default function App() {
                 purchase &amp; play
               </motion.button>
               <p className="mt-4 text-center text-sm font-bold text-navy/60">{message}</p>
-              <p className="mt-auto pt-8 text-center text-xs font-bold text-navy/40">all 6 modules complete</p>
+
+              <div className="mt-7 flex flex-wrap justify-center gap-1.5">
+                {PRIZES.map((prize, index) => (
+                  <motion.span
+                    key={prize.id}
+                    initial={{ scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.25 + index * 0.05, type: 'spring', stiffness: 320, damping: 18 }}
+                    className="rounded-full bg-skypale px-2.5 py-1 text-xs font-extrabold text-navy ring-1 ring-sky-200"
+                  >
+                    {prize.icon} {prize.name}
+                  </motion.span>
+                ))}
+              </div>
+
+              <div className="mt-6 grid grid-cols-3 gap-2 text-center">
+                {[
+                  ['1 · core game', 'tickets + caller'],
+                  ['2 · prizes', 'pot split + claims'],
+                  ['3 · room', 'host tv + reactions'],
+                  ['4 · betting', 'coins + auction'],
+                  ['5 · mini games', 'quiz + scratch'],
+                  ['6 · summary', 'hall of shame']
+                ].map(([title, note], index) => (
+                  <motion.div
+                    key={title}
+                    initial={{ y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.35 + index * 0.06, type: 'spring', stiffness: 220, damping: 20 }}
+                    className="rounded-2xl bg-white px-2 py-2.5 ring-1 ring-sky-100"
+                  >
+                    <p className="font-display text-[13px] font-extrabold leading-tight text-deep">{title}</p>
+                    <p className="mt-0.5 text-[11px] font-bold leading-tight text-navy/50">{note}</p>
+                    <p className="mt-1 text-[11px] font-extrabold text-mintdeep">✓ live</p>
+                  </motion.div>
+                ))}
+              </div>
+              <p className="mt-auto pt-8 text-center text-xs font-bold text-navy/40">
+                draw numbers, mark your ticket, claim before the next call
+              </p>
             </motion.main>
           ) : (
             <motion.main
               key="game"
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -40 }}
+              initial={{ y: 16 }}
+              animate={{ y: 0 }}
+              
               transition={{ duration: 0.28 }}
-              className="flex flex-1 flex-col px-5 pb-8 pt-10"
+              className="flex flex-1 flex-col px-5 pb-6 pt-10"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 rounded-full bg-skypale py-1 pl-1 pr-3 text-sm font-extrabold ring-1 ring-sky-200">
@@ -431,9 +520,9 @@ export default function App() {
                 <AnimatePresence mode="popLayout">
                   <motion.div
                     key={rolling ? 'rolling' : lastNumber || 'ready'}
-                    initial={{ scale: 0.4, rotate: -18, opacity: 0 }}
+                    initial={{ scale: 0.4, rotate: -18, }}
                     animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                    exit={{ scale: 0.5, opacity: 0 }}
+                    exit={{ scale: 0.5, }}
                     transition={{ type: 'spring', stiffness: 320, damping: 16 }}
                     className={`grid h-28 w-28 place-items-center rounded-full font-display text-5xl font-extrabold text-white shadow-[0_16px_30px_rgba(11,79,113,0.35),inset_0_-8px_0_rgba(0,0,0,0.18),inset_0_8px_12px_rgba(255,255,255,0.35)] ${
                       rolling
@@ -441,7 +530,7 @@ export default function App() {
                         : 'bg-gradient-to-br from-sky-400 to-navy'
                     }`}
                   >
-                    {rolling ? '?' : lastNumber || 'go'}
+                    {rolling ? rollFace || '?' : lastNumber || 'go'}
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -467,13 +556,78 @@ export default function App() {
                 )}
               </div>
 
-              <p className="mt-2 min-h-6 text-center text-sm font-extrabold text-navy/70">{message}</p>
+              <div className="mt-3">
+                <div className="h-2.5 overflow-hidden rounded-full bg-skypale ring-1 ring-sky-100">
+                  <motion.div
+                    className="h-full rounded-full bg-gradient-to-r from-mint via-sky-400 to-coral"
+                    animate={{ width: `${(called.length / 90) * 100}%` }}
+                    transition={{ type: 'spring', stiffness: 90, damping: 20 }}
+                  />
+                </div>
+                <div className="mt-1.5 flex justify-between text-[11px] font-extrabold text-navy/50">
+                  <span>{hits} on your tickets</span>
+                  <span>{90 - called.length} numbers left</span>
+                </div>
+              </div>
 
+              <div className="mt-1 grid min-h-6 place-items-center">
+                  <motion.p
+                    key={message}
+                    initial={{ y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ y: -8 }}
+                    transition={{ duration: 0.18 }}
+                    className="text-center text-sm font-extrabold text-navy/70"
+                  >
+                    {message}
+                  </motion.p>
+              </div>
+
+              <nav className="sticky top-2 z-10 mt-3 grid grid-cols-6 gap-1 rounded-3xl bg-white/90 p-1 shadow-[0_8px_24px_rgba(11,79,113,0.14)] ring-1 ring-sky-100 backdrop-blur" aria-label="game sections">
+                {[
+                  ['game', '🎟️', 'game'],
+                  ['prizes', '🏆', 'prizes'],
+                  ['room', '📺', 'room'],
+                  ['coins', '🪙', 'coins'],
+                  ['fun', '🎡', 'fun'],
+                  ['summary', '📋', 'summary']
+                ].map(([id, icon, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    className={`relative rounded-2xl px-0.5 py-1.5 font-extrabold transition ${
+                      tab === id ? 'text-white' : 'text-navy/60 hover:text-deep'
+                    }`}
+                  >
+                    {tab === id && (
+                      <motion.span
+                        layoutId="tab-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-sky-400 to-navy"
+                      />
+                    )}
+                    <span className="relative block text-base leading-none">{icon}</span>
+                    <span className="relative mt-0.5 block text-[10px] leading-none tracking-tight">{label}</span>
+                    {id === 'prizes' && readyPrizeCount > 0 && (
+                      <motion.span
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className="absolute -right-0.5 -top-0.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-coraldeep text-[11px] font-extrabold text-white ring-2 ring-white"
+                      >
+                        {readyPrizeCount}
+                      </motion.span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+
+              <div className={tab === 'game' ? '' : 'hidden'}>
               <div className="mt-4 space-y-5">
                 {tickets.map((ticket, ticketIndex) => (
                   <motion.article
                     key={ticketIndex}
-                    initial={{ opacity: 0, y: 24, rotate: ticketIndex ? 1 : -1 }}
+                    initial={{ y: 24, rotate: ticketIndex ? 1 : -1 }}
                     animate={{ opacity: 1, y: 0, rotate: 0 }}
                     transition={{ delay: ticketIndex * 0.15, type: 'spring', stiffness: 180, damping: 18 }}
                     className="relative rounded-2xl bg-white p-3 shadow-[0_10px_28px_rgba(11,79,113,0.14)] ring-1 ring-sky-100"
@@ -484,9 +638,6 @@ export default function App() {
                       </p>
                       <p className="font-display text-xs font-bold italic text-sky-500">classic tambola</p>
                     </div>
-                    <span className="absolute right-2 top-9 rounded-full bg-deep px-2.5 py-1 text-xs font-extrabold text-white opacity-40">
-                      claim
-                    </span>
                     <div className="grid grid-cols-9 gap-1">
                       {ticket.flat().map((number, cellIndex) => {
                         const marked = isMarked(number);
@@ -511,13 +662,13 @@ export default function App() {
                             <AnimatePresence>
                               {marked && (
                                 <motion.span
-                                  initial={{ scale: 2.2, opacity: 0 }}
+                                  initial={{ scale: 2.2, }}
                                   animate={{ scale: 1, opacity: 1 }}
-                                  exit={{ scale: 0, opacity: 0 }}
+                                  exit={{ scale: 0, }}
                                   transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                                  className="pointer-events-none absolute inset-0 grid place-items-center text-lg"
+                                  className="pointer-events-none absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] font-extrabold text-mintdeep shadow ring-1 ring-mintdeep/40"
                                 >
-                                  ⭕
+                                  ✓
                                 </motion.span>
                               )}
                             </AnimatePresence>
@@ -543,7 +694,9 @@ export default function App() {
                 </motion.span>
               </div>
 
-              <div className="mt-5">
+              </div>
+
+              <div className={tab === 'prizes' ? 'mt-5' : 'hidden'}>
                 <div className="mb-3 flex items-end justify-between">
                   <h2 className="font-display text-xl font-extrabold text-deep">prizes</h2>
                   <p className="text-xs font-bold text-navy/50">one mini prize per ticket, then full house</p>
@@ -652,6 +805,7 @@ export default function App() {
               </div>
 
 
+              <div className={tab === 'room' ? '' : 'hidden'}>
               <RoomPanel
                 view={view}
                 setView={setView}
@@ -661,8 +815,10 @@ export default function App() {
                 onCoins={(amount) => setCoins((value) => value + amount)}
                 setMessage={setMessage}
               />
+              </div>
 
 
+              <div className={tab === 'coins' ? '' : 'hidden'}>
               <CoinsPanel
                 coins={coins}
                 setCoins={setCoins}
@@ -674,16 +830,20 @@ export default function App() {
                 setMessage={setMessage}
                 fullHouseReady={fullHouseReady}
               />
+              </div>
 
 
+              <div className={tab === 'fun' ? '' : 'hidden'}>
               <MiniGamesPanel
                 calledCount={called.length}
                 onCoins={(amount) => setCoins((value) => value + amount)}
                 setMessage={setMessage}
                 gameOver={Boolean(claims.fullhouse) || called.length >= 90}
               />
+              </div>
 
 
+              <div className={tab === 'summary' ? '' : 'hidden'}>
               <SummaryPanel
                 name={name.trim().toLowerCase()}
                 coins={coins}
@@ -696,67 +856,67 @@ export default function App() {
                 gameOver={Boolean(claims.fullhouse) || called.length >= 90}
                 onPlayAgain={resetGame}
               />
+              </div>
 
-              <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
-                <div>
-                  <p className="font-display font-extrabold text-deep">auto-mark</p>
-                  <p className="text-xs font-bold text-navy/60">
-                    {lastFive ? 'off for the last 5 turns' : 'host can switch this'}
-                  </p>
+              <div className="sticky bottom-0 z-10 -mx-5 mt-6 border-t border-sky-100 bg-white/90 px-5 pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pt-3 backdrop-blur">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={lastFive}
+                    onClick={() => setAutoMark(!autoMark)}
+                    className={`shrink-0 rounded-full px-3 py-2.5 text-xs font-extrabold ring-2 transition active:scale-95 disabled:opacity-40 ${
+                      autoMarkOn ? 'bg-mint/20 text-mintdeep ring-mintdeep/50' : 'bg-white text-navy/60 ring-sky-200'
+                    }`}
+                    aria-pressed={autoMarkOn}
+                  >
+                    {lastFive ? 'tap mark' : autoMarkOn ? '✓ auto-mark' : 'auto-mark'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoDraw(!autoDraw)}
+                    disabled={!remaining.length || Boolean(claims.fullhouse)}
+                    className={`shrink-0 rounded-full px-3 py-2.5 text-xs font-extrabold ring-2 transition active:scale-95 disabled:opacity-40 ${
+                      autoDraw ? 'bg-amber-100 text-amber-700 ring-amber-400' : 'bg-white text-navy/60 ring-sky-200'
+                    }`}
+                    aria-pressed={autoDraw}
+                  >
+                    {autoDraw ? '⏸' : '▶ auto'}
+                  </button>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={drawNumber}
+                    disabled={!remaining.length || rolling}
+                    className="min-w-0 flex-1 rounded-full bg-gradient-to-r from-coral to-coraldeep py-3.5 font-display text-lg font-extrabold text-white shadow-[0_12px_24px_rgba(242,109,79,0.4),inset_0_-4px_0_rgba(0,0,0,0.15)] disabled:opacity-50"
+                  >
+                    {rolling ? 'drawing...' : remaining.length ? 'draw number' : 'all called'}
+                  </motion.button>
                 </div>
                 <button
                   type="button"
-                  disabled={lastFive}
-                  onClick={() => setAutoMark(!autoMark)}
-                  className={`relative h-8 w-14 rounded-full transition disabled:opacity-40 ${
-                    autoMarkOn ? 'bg-mintdeep' : 'bg-slate-300'
-                  }`}
-                  aria-label="toggle auto-mark"
+                  onClick={resetGame}
+                  className="mt-2 w-full py-1 text-center text-xs font-extrabold text-navy/45 transition hover:text-coraldeep"
                 >
-                  <motion.span
-                    layout
-                    transition={{ type: 'spring', stiffness: 500, damping: 28 }}
-                    className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow ${
-                      autoMarkOn ? 'right-1' : 'left-1'
-                    }`}
-                  />
+                  end game
                 </button>
               </div>
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={drawNumber}
-                disabled={!remaining.length || rolling}
-                className="mt-5 w-full rounded-full bg-gradient-to-r from-coral to-coraldeep py-4 font-display text-xl font-extrabold text-white shadow-[0_12px_24px_rgba(242,109,79,0.4),inset_0_-4px_0_rgba(0,0,0,0.15)] disabled:opacity-50"
-              >
-                {rolling ? 'drawing...' : remaining.length ? 'draw next number' : 'all numbers called'}
-              </motion.button>
-              <button
-                type="button"
-                onClick={resetGame}
-                className="mt-3 w-full rounded-full bg-white py-3 font-display font-extrabold text-navy ring-2 ring-sky-200 transition hover:bg-skypale active:scale-[0.98]"
-              >
-                end game
-              </button>
             </motion.main>
           )}
-        </AnimatePresence>
 
         <AnimatePresence>
           {showBoard && (
             <motion.div
-              initial={{ opacity: 0 }}
+              initial={{ scale: 0.96 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              exit={{ scale: 0.96 }}
               className="fixed inset-0 z-20 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
               onClick={() => setShowBoard(false)}
             >
               <motion.div
                 initial={{ scale: 0.8, y: 30 }}
                 animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.85, y: 20, opacity: 0 }}
+                exit={{ scale: 0.85, y: 20, }}
                 transition={{ type: 'spring', stiffness: 260, damping: 22 }}
                 className="w-full max-w-[380px] rounded-[1.75rem] bg-white p-5 shadow-2xl"
                 onClick={(event) => event.stopPropagation()}
@@ -773,9 +933,12 @@ export default function App() {
                   </button>
                 </div>
                 <div className="grid grid-cols-10 gap-1.5">
-                  {range(1, 90).map((number) => (
-                    <span
+                  {range(1, 90).map((number, index) => (
+                    <motion.span
                       key={number}
+                      initial={{ scale: 0.4 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: index * 0.004, type: 'spring', stiffness: 420, damping: 22 }}
                       className={`grid aspect-square place-items-center rounded-full text-[11px] font-extrabold ${
                         calledSet.has(number)
                           ? number === lastNumber
@@ -785,7 +948,7 @@ export default function App() {
                       }`}
                     >
                       {number}
-                    </span>
+                    </motion.span>
                   ))}
                 </div>
                 <p className="mt-4 text-center text-sm font-bold text-navy/60">

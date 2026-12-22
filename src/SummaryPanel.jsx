@@ -39,7 +39,7 @@ export default function SummaryPanel({
         {cards.map((card, index) => (
           <motion.div
             key={card.title}
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: index * 0.08, type: 'spring', stiffness: 200, damping: 18 }}
@@ -71,16 +71,16 @@ export default function SummaryPanel({
       <AnimatePresence>
         {showSummary && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={{ scale: 0.96 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ scale: 0.96 }}
             className="fixed inset-0 z-30 grid place-items-center bg-deep/55 p-5 backdrop-blur-sm"
             onClick={() => setShowSummary(false)}
           >
             <motion.div
               initial={{ scale: 0.8, y: 40 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.85, opacity: 0 }}
+              exit={{ scale: 0.85, }}
               transition={{ type: 'spring', stiffness: 240, damping: 20 }}
               className="w-full max-w-[400px] rounded-[1.75rem] bg-white p-5 shadow-2xl"
               onClick={(event) => event.stopPropagation()}

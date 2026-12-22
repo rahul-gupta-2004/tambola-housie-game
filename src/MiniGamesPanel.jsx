@@ -158,15 +158,15 @@ export default function MiniGamesPanel({ calledCount, onCoins, setMessage, gameO
       <AnimatePresence>
         {quiz && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={{ scale: 0.96 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ scale: 0.96 }}
             className="fixed inset-0 z-30 grid place-items-center bg-deep/55 p-5 backdrop-blur-sm"
           >
             <motion.div
               initial={{ scale: 0.8, y: 40 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.85, opacity: 0 }}
+              exit={{ scale: 0.85, }}
               transition={{ type: 'spring', stiffness: 240, damping: 20 }}
               className="w-full max-w-[380px] rounded-[1.75rem] bg-white p-5 text-center shadow-2xl"
             >

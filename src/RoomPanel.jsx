@@ -81,9 +81,9 @@ export default function RoomPanel({
           {floaters.map((floater) => (
             <motion.span
               key={floater.id}
-              initial={{ y: 220, opacity: 0, scale: 0.6 }}
+              initial={{ y: 220, scale: 0.6 }}
               animate={{ y: -30, opacity: 1, scale: 1.25 }}
-              exit={{ opacity: 0 }}
+              exit={{ scale: 0.96 }}
               transition={{ duration: 2.2, ease: 'easeOut' }}
               className="absolute text-3xl"
               style={{ left: `${floater.x}%` }}
@@ -138,7 +138,7 @@ export default function RoomPanel({
 
         {view === 'host tv' && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
+            initial={{ scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             className="mt-3 rounded-2xl bg-deep p-4 text-white"
           >
