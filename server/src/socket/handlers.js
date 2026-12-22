@@ -18,6 +18,15 @@ export function registerHandlers(io) {
   function log(room, text) {
     room.log.push({ text, turn: room.called.length, serverTs: Date.now() });
   }
+  // big on-screen announcement for every bet / prize result, with the prize given
+  function announce(room, { icon = '🏆', title, text, amount = 0, playerId = null }) {
+    io.to(room.code).emit('room:announce', {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      icon, title, text, amount, playerId,
+      turn: room.called.length, serverTs: Date.now()
+    });
+    log(room, text);
+  }
   function fail(socket, message) {
     socket.emit('room:error', { message });
   }
@@ -45,7 +54,13 @@ export function registerHandlers(io) {
       if (player.fastestClaimTurn == null || room.called.length < player.fastestClaimTurn) {
         player.fastestClaimTurn = room.called.length;
       }
-      log(room, `${player.name} won ${dividendId} for ${each} coins`);
+      announce(room, {
+        icon: dividendId === 'fullhouse' ? '🏠' : '🏆',
+        title: `${player.name} won ${dividendId.replace('fullhouse', 'full house').replace('early5', 'early 5')}`,
+        text: `${player.name} won ${dividendId} and got ${each} coins`,
+        amount: each,
+        playerId: player.id
+      });
     }
     room.claims[dividendId] = {
       winners: winners.map((w) => w.playerId),
@@ -54,6 +69,17 @@ export function registerHandlers(io) {
     };
     if (dividendId === 'fullhouse') {
       const winner = room.players.get(winners[0].playerId);
+      for (const bettor of room.players.values()) {
+        if (bettor.wallBet === winner.id) {
+          updateWallet(bettor, 50);
+          announce(room, {
+            icon: '🧱', title: `${bettor.name} won the betting wall`,
+            text: `${bettor.name} backed ${winner.name} for full house and got 50 coins`,
+            amount: 50, playerId: bettor.id
+          });
+        }
+        bettor.wallBet = null;
+      }
       room.finalCall = {
         playerId: winner.id,
         amount: each,
@@ -158,17 +184,37 @@ export function registerHandlers(io) {
         if (p.sideBet) {
           const won = (number % 2 === 1) === (p.sideBet === 'odd');
           if (won) updateWallet(p, 40);
-          log(room, `${p.name} ${won ? 'won' : 'lost'} the ${p.sideBet} side bet`);
+          announce(room, {
+            icon: won ? '🎯' : '💨',
+            title: won ? `${p.name} won the side bet` : `${p.name} lost the side bet`,
+            text: won
+              ? `${p.name} bet ${p.sideBet}, number ${number} landed, got 40 coins`
+              : `${p.name} bet ${p.sideBet}, number ${number} landed, lost 20 coins`,
+            amount: won ? 40 : -20,
+            playerId: p.id
+          });
           p.sideBet = null;
         }
         const owner = room.ownedNumbers[number];
         if (owner && owner !== p.id && p.tickets.flat(2).includes(number)) {
           const ownerPlayer = room.players.get(owner);
-          if (ownerPlayer) updateWallet(ownerPlayer, 5);
+          if (ownerPlayer) {
+            updateWallet(ownerPlayer, 5);
+            announce(room, {
+              icon: '🔨', title: `${ownerPlayer.name} earned auction rent`,
+              text: `${p.name} marked owned number ${number}, ${ownerPlayer.name} got 5 coins`,
+              amount: 5, playerId: ownerPlayer.id
+            });
+          }
         }
         if (p.birthday && p.tickets.flat(2).includes(number)) {
           updateWallet(p, 10);
           io.to(room.code).emit('room:cheer', { playerId: p.id, reason: 'birthday number' });
+          announce(room, {
+            icon: '🎂', title: `birthday bonus for ${p.name}`,
+            text: `${p.name}'s birthday number ${number} landed, got 10 coins`,
+            amount: 10, playerId: p.id
+          });
         }
       }
 
@@ -212,7 +258,11 @@ export function registerHandlers(io) {
           text: `${player.name} bogey claimed ${dividendId}`,
           turn: room.called.length
         });
-        log(room, `${player.name} bogey on ${dividendId}, minus ${penalty} coins`);
+        announce(room, {
+          icon: '🙈', title: `bogey by ${player.name}`,
+          text: `${player.name} falsely claimed ${dividendId}, lost ${penalty} coins`,
+          amount: -penalty, playerId: player.id
+        });
         sync(room);
         return;
       }
@@ -252,12 +302,20 @@ export function registerHandlers(io) {
       room.finalCall = null;
       if (Math.random() < 0.5) {
         updateWallet(player, amount);
-        log(room, `${player.name} flipped heads and doubled the full house prize`);
+        announce(room, {
+          icon: '🪙', title: `${player.name} flipped heads`,
+          text: `${player.name} doubled the full house prize and got ${amount} extra coins`,
+          amount, playerId: player.id
+        });
       } else {
         const share = Math.floor(amount / room.players.size);
         for (const p of room.players.values()) if (p.id !== player.id) updateWallet(p, share);
         updateWallet(player, -amount + share);
-        log(room, `${player.name} flipped tails and split the prize with the room`);
+        announce(room, {
+          icon: '🪙', title: `${player.name} flipped tails`,
+          text: `${player.name} split the full house prize, everyone got ${share} coins`,
+          amount: share, playerId: player.id
+        });
       }
       room.phase = 'ended';
       sync(room);
@@ -324,7 +382,11 @@ export function registerHandlers(io) {
       room.quiz.answeredBy.add(player.id);
       if (option === room.quiz.answer) {
         updateWallet(player, room.quiz.prize);
-        log(room, `${player.name} answered the quiz, plus ${room.quiz.prize} coins`);
+        announce(room, {
+          icon: '🧠', title: `${player.name} won the quiz`,
+          text: `${player.name} answered first and got ${room.quiz.prize} coins`,
+          amount: room.quiz.prize, playerId: player.id
+        });
         room.quiz = null;
       }
       sync(room);
@@ -334,7 +396,11 @@ export function registerHandlers(io) {
       if (!room || !room.tune) return;
       if (String(title || '').trim().toLowerCase() === room.tune.title) {
         updateWallet(player, 25);
-        log(room, `${player.name} named the tune, plus 25 coins`);
+        announce(room, {
+          icon: '🎵', title: `${player.name} named the tune`,
+          text: `${player.name} guessed the song and got 25 coins`,
+          amount: 25, playerId: player.id
+        });
         room.tune = null;
         sync(room);
       }
@@ -349,7 +415,11 @@ export function registerHandlers(io) {
       const prize = unique === 1 ? 200 : unique === 2 ? 60 : 15;
       updateWallet(player, prize);
       socket.emit('slot:result', { result, prize });
-      log(room, `${player.name} spun the slots for ${prize} coins`);
+      announce(room, {
+        icon: '🎰', title: `${player.name} spun the slots`,
+        text: `${player.name} got ${result.join(' ')} and won ${prize} coins`,
+        amount: prize, playerId: player.id
+      });
       sync(room);
     });
 
@@ -359,6 +429,11 @@ export function registerHandlers(io) {
       const prize = [0, 25, 50, 100, 200][Math.floor(Math.random() * 5)];
       updateWallet(player, prize);
       socket.emit('party:result', { prize });
+      announce(room, {
+        icon: '🎡', title: `${player.name} after-party spin`,
+        text: prize ? `${player.name} spun and got ${prize} coins` : `${player.name} spun and got no prize`,
+        amount: prize, playerId: player.id
+      });
       sync(room);
     });
 

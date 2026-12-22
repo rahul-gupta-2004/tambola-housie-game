@@ -56,6 +56,7 @@ export default function App() {
   const [callout, setCallout] = useState('');
   const [rolling, setRolling] = useState(false);
   const [floaters, setFloaters] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [scratchOn, setScratchOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(false);
   const [ticketCount, setTicketCount] = useState(2);
@@ -100,6 +101,19 @@ export default function App() {
     });
     s.on('party:result', ({ prize }) => setToast(prize ? `after-party spin +${prize} coins` : 'after-party spin: no prize'));
     s.on('room:cheer', () => confetti({ particleCount: 90, spread: 80, origin: { y: 0.35 } }));
+    s.on('room:announce', (announcement) => {
+      setAnnouncements((list) => [...list.slice(-2), announcement]);
+      if (announcement.amount > 0) {
+        confetti({
+          particleCount: announcement.amount >= 100 ? 160 : 70,
+          spread: 85, origin: { y: 0.3 },
+          colors: ['#63d6a4', '#ff8a70', '#38bdf8', '#ffc53d']
+        });
+      }
+      setTimeout(() => {
+        setAnnouncements((list) => list.filter((a) => a.id !== announcement.id));
+      }, 4600);
+    });
     return () => s.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -187,6 +201,44 @@ export default function App() {
             </div>
           </div>
         </header>
+
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4">
+          <AnimatePresence>
+            {announcements.map((a) => (
+              <motion.div
+                key={a.id}
+                layout
+                initial={{ y: -90, scale: 0.8, opacity: 0 }}
+                animate={{ y: 0, scale: 1, opacity: 1 }}
+                exit={{ y: -70, scale: 0.9, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+                className={`w-[min(94vw,460px)] rounded-3xl px-5 py-3.5 text-center shadow-2xl ring-2 ${
+                  a.amount > 0
+                    ? 'bg-gradient-to-r from-mintdeep via-emerald-500 to-teal-500 text-white ring-emerald-200'
+                    : a.amount < 0
+                      ? 'bg-gradient-to-r from-coraldeep to-rose-500 text-white ring-rose-200'
+                      : 'bg-deep text-white ring-sky-300'
+                }`}
+              >
+                <p className="font-display text-xl font-extrabold leading-tight">
+                  {a.icon} {a.title}
+                </p>
+                <p className="text-sm font-bold text-white/90">{a.text}</p>
+                {a.amount !== 0 && (
+                  <motion.p
+                    initial={{ scale: 0.5 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 340, damping: 13, delay: 0.12 }}
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 font-display text-lg font-extrabold"
+                  >
+                    <Coin className="h-5 w-5 text-[10px]" />
+                    {a.amount > 0 ? `+${a.amount}` : a.amount} coins
+                  </motion.p>
+                )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
         {children}
         <AnimatePresence>
           {toast && (
