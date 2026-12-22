@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { PRIZES, prizeReady, prizeProgress } from './prizes.js';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -115,6 +116,15 @@ export default function App() {
   const [showBoard, setShowBoard] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [message, setMessage] = useState('pick your tickets and jump in.');
+  const [golden, setGolden] = useState(null);
+  const [claims, setClaims] = useState({});
+  const [ticketMiniWin, setTicketMiniWin] = useState({});
+  const [bogeys, setBogeys] = useState(0);
+  const [split, setSplit] = useState(() =>
+    Object.fromEntries(PRIZES.map((prize) => [prize.id, prize.share]))
+  );
+  const [claimLog, setClaimLog] = useState([]);
+  const [tab, setTab] = useState('game');
   const rollTimer = useRef(null);
 
   const lastFive = called.length >= 85;
@@ -140,6 +150,12 @@ export default function App() {
     setCalled([]);
     setRemaining(shuffle(range(1, 90)));
     setManualMarks(new Set());
+    setGolden(1 + Math.floor(Math.random() * 90));
+    setClaims({});
+    setTicketMiniWin({});
+    setBogeys(0);
+    setClaimLog([]);
+    setTab('game');
     setScreen('game');
     setMessage(`${name.trim().toLowerCase() || 'player'} is in. host, draw the first number.`);
     confetti({
@@ -194,8 +210,52 @@ export default function App() {
     setRemaining([]);
     setManualMarks(new Set());
     setAutoMark(true);
+    setGolden(null);
+    setClaims({});
+    setTicketMiniWin({});
+    setBogeys(0);
+    setClaimLog([]);
     setScreen('home');
     setMessage('pick your tickets and jump in.');
+  }
+
+  const splitTotal = Object.values(split).reduce((a, b) => a + b, 0) || 1;
+  const prizeAmount = (prize) => Math.round((pot * split[prize.id]) / splitTotal);
+
+  function claimPrize(prize, ticketIndex) {
+    if (claims[prize.id]) return;
+    const ticket = tickets[ticketIndex];
+    const isMini = prize.id !== 'fullhouse';
+    if (isMini && ticketMiniWin[ticketIndex]) {
+      setMessage(`ticket ${ticketIndex + 1} already won a mini prize. it can still chase full house.`);
+      return;
+    }
+    if (!prizeReady(prize.id, ticket, calledSet, golden)) {
+      const penalty = Math.min(20, coins);
+      setCoins(coins - penalty);
+      setBogeys(bogeys + 1);
+      setClaimLog((log) => [
+        { text: `bogey claim for ${prize.name} on ticket ${ticketIndex + 1}`, turn: called.length },
+        ...log
+      ]);
+      setMessage(`bogey. ${prize.name} is not ready on ticket ${ticketIndex + 1}. minus ${penalty} coins.`);
+      return;
+    }
+    const amount = prizeAmount(prize);
+    setClaims({ ...claims, [prize.id]: { ticket: ticketIndex, amount, turn: called.length } });
+    if (isMini) setTicketMiniWin({ ...ticketMiniWin, [ticketIndex]: prize.id });
+    setCoins(coins + amount);
+    setClaimLog((log) => [
+      { text: `${prize.name} claimed on ticket ${ticketIndex + 1} for ${amount} coins`, turn: called.length },
+      ...log
+    ]);
+    setMessage(`${prize.name} claimed. plus ${amount} coins.`);
+    confetti({
+      particleCount: prize.id === 'fullhouse' ? 220 : 90,
+      spread: 90,
+      origin: { y: 0.4 },
+      colors: ['#63d6a4', '#ff8a70', '#38bdf8', '#ffc53d']
+    });
   }
 
   const isMarked = (number) =>
@@ -205,7 +265,7 @@ export default function App() {
   return (
     <div className="relative min-h-dvh font-body text-navy">
       <Doodles />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-white/85 shadow-[0_0_60px_rgba(11,79,113,0.18)] backdrop-blur sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:rounded-[2rem] sm:ring-1 sm:ring-sky-200 overflow-hidden">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col bg-white/85 shadow-[0_24px_70px_rgba(11,79,113,0.28)] backdrop-blur sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:rounded-[2rem] sm:ring-1 sm:ring-sky-200 overflow-hidden">
         <header className="relative bg-gradient-to-r from-sky-300 via-skysoft to-sky-300 px-5 pb-5 pt-4">
           <div className="flex items-start justify-between">
             <button
@@ -442,6 +502,128 @@ export default function App() {
                     </div>
                   </motion.article>
                 ))}
+              </div>
+
+
+              <div className="mt-5 flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 ring-1 ring-amber-200">
+                <p className="font-display font-extrabold text-amber-800">🌟 golden number</p>
+                <motion.span
+                  key={golden}
+                  initial={{ rotateY: 90, scale: 0.6 }}
+                  animate={{ rotateY: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 200, damping: 14 }}
+                  className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 font-display text-lg font-extrabold text-white shadow"
+                >
+                  {golden}
+                </motion.span>
+              </div>
+
+              <div className="mt-5">
+                <div className="mb-3 flex items-end justify-between">
+                  <h2 className="font-display text-xl font-extrabold text-deep">prizes</h2>
+                  <p className="text-xs font-bold text-navy/50">one mini prize per ticket, then full house</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {PRIZES.map((prize) => {
+                    const won = claims[prize.id];
+                    const readyTicket = tickets.findIndex((ticket, index) =>
+                      prizeReady(prize.id, ticket, calledSet, golden) &&
+                      (prize.id === 'fullhouse' || !ticketMiniWin[index])
+                    );
+                    return (
+                      <motion.div
+                        key={prize.id}
+                        layout
+                        className={`rounded-2xl p-3 ring-1 transition ${
+                          won
+                            ? 'bg-mint/20 ring-mintdeep/40'
+                            : readyTicket >= 0
+                              ? 'bg-amber-50 ring-amber-300 shadow-[0_8px_20px_rgba(255,197,61,0.35)]'
+                              : 'bg-white ring-sky-100'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-display font-extrabold text-deep">{prize.icon} {prize.name}</p>
+                          <span className="flex items-center gap-1 text-xs font-extrabold text-navy/70">
+                            <Coin className="h-4 w-4 text-[8px]" /> {prizeAmount(prize)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] font-bold leading-tight text-navy/50">{prize.hint}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {tickets.map((ticket, index) => (
+                            <span key={index} className="rounded-full bg-skypale px-2 py-0.5 text-[11px] font-extrabold text-navy/70">
+                              t{index + 1} {prizeProgress(prize.id, ticket, calledSet, golden)}
+                            </span>
+                          ))}
+                        </div>
+                        {won ? (
+                          <p className="mt-2 text-xs font-extrabold text-mintdeep">
+                            ✓ won on ticket {won.ticket + 1} at turn {won.turn}
+                          </p>
+                        ) : (
+                          <div className="mt-2 flex gap-1.5">
+                            {tickets.map((_, index) => (
+                              <motion.button
+                                key={index}
+                                type="button"
+                                whileTap={{ scale: 0.92 }}
+                                onClick={() => claimPrize(prize, index)}
+                                className={`flex-1 rounded-full py-1.5 text-xs font-extrabold text-white shadow transition ${
+                                  readyTicket === index
+                                    ? 'animate-pulse bg-gradient-to-r from-amber-400 to-coraldeep'
+                                    : 'bg-deep/85 hover:bg-deep'
+                                }`}
+                              >
+                                claim t{index + 1}
+                              </motion.button>
+                            ))}
+                          </div>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                </div>
+
+                <details className="mt-4 rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
+                  <summary className="cursor-pointer font-display font-extrabold text-deep">
+                    host pot split
+                  </summary>
+                  <p className="mt-1 text-xs font-bold text-navy/50">
+                    drag to change each prize share of the {pot} coin pot. shares normalise automatically.
+                  </p>
+                  <div className="mt-3 space-y-2.5">
+                    {PRIZES.map((prize) => (
+                      <label key={prize.id} className="flex items-center gap-3 text-sm font-extrabold text-navy/80">
+                        <span className="w-28 shrink-0">{prize.icon} {prize.name}</span>
+                        <input
+                          type="range"
+                          min="0"
+                          max="50"
+                          value={split[prize.id]}
+                          onChange={(event) =>
+                            setSplit({ ...split, [prize.id]: Number(event.target.value) })
+                          }
+                          className="min-w-0 flex-1 accent-emerald-500"
+                        />
+                        <span className="w-16 shrink-0 text-right">
+                          {Math.round((split[prize.id] / splitTotal) * 100)}% · {prizeAmount(prize)}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+
+                {claimLog.length > 0 && (
+                  <div className="mt-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-sky-100">
+                    <p className="font-display font-extrabold text-deep">claim log</p>
+                    <ul className="mt-1.5 space-y-1 text-sm font-bold text-navy/70">
+                      {claimLog.slice(0, 5).map((entry, index) => (
+                        <li key={index}>turn {entry.turn}: {entry.text}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-xs font-extrabold text-coraldeep">bogeys: {bogeys} (minus 20 coins each)</p>
+                  </div>
+                )}
               </div>
 
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
