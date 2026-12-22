@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import confetti from 'canvas-confetti';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -43,7 +45,64 @@ function makeTicket() {
   return rows;
 }
 
+function Coin({ className = 'h-5 w-5 text-sm' }) {
+  return (
+    <span
+      className={`inline-grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-200 via-gold to-amber-500 font-display font-extrabold text-amber-800 shadow-[inset_0_-2px_0_rgba(0,0,0,0.18),0_2px_4px_rgba(0,0,0,0.15)] ring-2 ring-amber-300 ${className}`}
+    >
+      c
+    </span>
+  );
+}
+
+function LogoBadge({ small = false }) {
+  return (
+    <div className={`hexagon grid place-items-center bg-white shadow-md ring-1 ring-navy/10 ${small ? 'h-12 w-20' : 'h-20 w-32'}`}>
+      <div className="text-center leading-none">
+        <p className={`font-display font-semibold italic text-sky-500 ${small ? 'text-[10px]' : 'text-sm'}`}>classic</p>
+        <p className={`font-display font-extrabold tracking-wide text-[#6b3f22] ${small ? 'text-xs' : 'text-xl'}`}>tambola</p>
+        <p className="mt-0.5 flex justify-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-coral" />
+          <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Doodles() {
+  const bits = [
+    { text: '7', className: 'left-[4%] top-[12%] text-7xl', tilt: '-10deg', delay: '0s' },
+    { text: '42', className: 'right-[5%] top-[18%] text-6xl', tilt: '8deg', delay: '0.8s' },
+    { text: '90', className: 'left-[7%] bottom-[14%] text-6xl', tilt: '6deg', delay: '1.6s' },
+    { text: '16', className: 'right-[8%] bottom-[22%] text-7xl', tilt: '-7deg', delay: '0.4s' },
+    { text: 'ticket', className: 'left-[12%] top-[46%] -rotate-90 text-sm tracking-[0.4em]', tilt: '0deg', delay: '2s' },
+    { text: 'housie', className: 'right-[3%] top-[52%] rotate-90 text-sm tracking-[0.4em]', tilt: '0deg', delay: '1.2s' }
+  ];
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      <div className="absolute -left-32 top-24 h-96 w-96 rounded-full bg-skysoft/60 blur-2xl" />
+      <div className="absolute -right-24 bottom-10 h-[28rem] w-[28rem] rounded-full bg-skysoft/50 blur-2xl" />
+      <svg className="absolute inset-x-0 top-0 h-40 w-full text-sky-300/70" viewBox="0 0 1440 160" preserveAspectRatio="none" fill="none">
+        <path d="M0 110 C 240 30, 480 150, 720 80 S 1200 20, 1440 90" stroke="currentColor" strokeWidth="2" />
+        <path d="M0 135 C 260 60, 500 170, 760 105 S 1220 45, 1440 115" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+      {bits.map((bit) => (
+        <span
+          key={bit.text + bit.className}
+          className={`animate-floaty absolute hidden font-display font-extrabold text-sky-300/50 md:block ${bit.className}`}
+          style={{ '--tilt': bit.tilt, animationDelay: bit.delay }}
+        >
+          {bit.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
+  const [screen, setScreen] = useState('home');
   const [name, setName] = useState('rahul');
   const [ticketCount, setTicketCount] = useState(1);
   const [coins, setCoins] = useState(500);
@@ -53,12 +112,21 @@ export default function App() {
   const [remaining, setRemaining] = useState([]);
   const [manualMarks, setManualMarks] = useState(new Set());
   const [autoMark, setAutoMark] = useState(true);
-  const [started, setStarted] = useState(false);
-  const [message, setMessage] = useState('start the game to buy your ticket.');
+  const [showBoard, setShowBoard] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const [message, setMessage] = useState('pick your tickets and jump in.');
+  const rollTimer = useRef(null);
 
   const lastFive = called.length >= 85;
   const autoMarkOn = autoMark && !lastFive;
   const calledSet = useMemo(() => new Set(called), [called]);
+  const lastNumber = called.at(-1);
+  const ticketNumbers = useMemo(
+    () => new Set(tickets.flat(2).filter(Boolean)),
+    [tickets]
+  );
+
+  useEffect(() => () => clearTimeout(rollTimer.current), []);
 
   function startGame() {
     const cost = ticketCount * 100;
@@ -72,23 +140,40 @@ export default function App() {
     setCalled([]);
     setRemaining(shuffle(range(1, 90)));
     setManualMarks(new Set());
-    setStarted(true);
-    setMessage(
-      `${name.trim().toLowerCase() || 'player'} bought ${ticketCount} ticket${ticketCount > 1 ? 's' : ''}. good luck.`
-    );
+    setScreen('game');
+    setMessage(`${name.trim().toLowerCase() || 'player'} is in. host, draw the first number.`);
+    confetti({
+      particleCount: 70,
+      spread: 75,
+      origin: { y: 0.25 },
+      colors: ['#63d6a4', '#ff8a70', '#38bdf8', '#ffc53d']
+    });
   }
 
   function drawNumber() {
-    if (!remaining.length) return;
-    const [number, ...rest] = remaining;
-    const nextCalled = [...called, number];
-    setRemaining(rest);
-    setCalled(nextCalled);
-    setMessage(
-      nextCalled.length >= 85
-        ? `number ${number} called. auto-mark is off for the last 5 turns. tap your numbers to mark them.`
-        : `number ${number} called.`
-    );
+    if (!remaining.length || rolling) return;
+    setRolling(true);
+    rollTimer.current = setTimeout(() => {
+      const [number, ...rest] = remaining;
+      const nextCalled = [...called, number];
+      setRemaining(rest);
+      setCalled(nextCalled);
+      setRolling(false);
+      if (ticketNumbers.has(number)) {
+        setMessage(`number ${number}. that one is on your ticket.`);
+        confetti({
+          particleCount: 45,
+          spread: 60,
+          startVelocity: 28,
+          origin: { y: 0.35 },
+          colors: ['#63d6a4', '#ffc53d', '#38bdf8']
+        });
+      } else if (nextCalled.length >= 85) {
+        setMessage(`number ${number}. auto-mark is off for the last 5 turns. tap your numbers.`);
+      } else {
+        setMessage(`number ${number} called.`);
+      }
+    }, 650);
   }
 
   function toggleMark(number) {
@@ -109,8 +194,8 @@ export default function App() {
     setRemaining([]);
     setManualMarks(new Set());
     setAutoMark(true);
-    setStarted(false);
-    setMessage('start the game to buy your ticket.');
+    setScreen('home');
+    setMessage('pick your tickets and jump in.');
   }
 
   const isMarked = (number) =>
@@ -118,89 +203,346 @@ export default function App() {
     (autoMarkOn ? calledSet.has(number) : manualMarks.has(number));
 
   return (
-    <main className="app">
-      <header>
-        <p className="tag">module 1: core game, react version</p>
-        <h1>tambola housie</h1>
-        <p>buy tickets, call numbers and mark your ticket.</p>
-      </header>
+    <div className="relative min-h-dvh font-body text-navy">
+      <Doodles />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-white/85 shadow-[0_0_60px_rgba(11,79,113,0.18)] backdrop-blur sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:rounded-[2rem] sm:ring-1 sm:ring-sky-200 overflow-hidden">
+        <header className="relative bg-gradient-to-r from-sky-300 via-skysoft to-sky-300 px-5 pb-5 pt-4">
+          <div className="flex items-start justify-between">
+            <button
+              type="button"
+              onClick={screen === 'game' ? resetGame : undefined}
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/70 text-lg font-extrabold text-navy shadow-sm transition hover:bg-white active:scale-90"
+              aria-label="back"
+            >
+              ←
+            </button>
+            <motion.div
+              initial={{ y: -30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 160, damping: 14 }}
+              className="-mb-8"
+            >
+              <LogoBadge />
+            </motion.div>
+            <div className="flex items-center gap-1.5 rounded-full bg-deep/90 py-1 pl-1 pr-3 text-sm font-extrabold text-white shadow">
+              <Coin className="h-6 w-6 text-xs" />
+              {coins}
+            </div>
+          </div>
+        </header>
 
-      <section className="panel setup">
-        <label>
-          player name
-          <input
-            value={name}
-            maxLength={20}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <label>
-          tickets
-          <select
-            value={ticketCount}
-            onChange={(event) => setTicketCount(Number(event.target.value))}
-          >
-            <option value={1}>1 ticket - 100 coins</option>
-            <option value={2}>2 tickets - 200 coins</option>
-          </select>
-        </label>
-        <button onClick={startGame} disabled={started}>start game</button>
-      </section>
+        <AnimatePresence mode="wait">
+          {screen === 'home' ? (
+            <motion.main
+              key="home"
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -40 }}
+              transition={{ duration: 0.28 }}
+              className="flex flex-1 flex-col px-6 pb-8 pt-12"
+            >
+              <h1 className="text-center font-display text-3xl font-extrabold text-deep">home</h1>
 
-      <section className="stats">
-        <div><span>coins</span><strong>{coins}</strong></div>
-        <div><span>pot</span><strong>{pot}</strong></div>
-        <div><span>called</span><strong>{called.length} / 90</strong></div>
-        <div><span>last number</span><strong>{called.at(-1) || '-'}</strong></div>
-      </section>
+              <div className="mt-5 flex items-center justify-center gap-6">
+                <div className="text-center">
+                  <p className="text-2xl">🏆</p>
+                  <p className="text-sm font-extrabold text-coraldeep">0</p>
+                </div>
+                <motion.div
+                  animate={{ y: [0, -6, 0] }}
+                  transition={{ repeat: Infinity, duration: 2.6, ease: 'easeInOut' }}
+                  className="hexagon grid h-28 w-28 place-items-center bg-gradient-to-br from-mint to-mintdeep shadow-lg"
+                >
+                  <span className="text-5xl">🙂</span>
+                </motion.div>
+                <div className="text-center">
+                  <Coin className="h-8 w-8 text-base" />
+                  <p className="text-sm font-extrabold text-mintdeep">{coins}</p>
+                </div>
+              </div>
 
-      <section className="panel controls">
-        <button onClick={drawNumber} disabled={!started || !remaining.length}>
-          draw next number
-        </button>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={autoMarkOn}
-            disabled={lastFive}
-            onChange={(event) => setAutoMark(event.target.checked)}
-          />
-          auto-mark
-        </label>
-        <button className="soft" onClick={resetGame}>reset</button>
-        <p id="message">{message}</p>
-      </section>
+              <label className="mt-6 block">
+                <span className="mb-1.5 block text-center text-sm font-extrabold text-navy/70">player name</span>
+                <input
+                  value={name}
+                  maxLength={20}
+                  onChange={(event) => setName(event.target.value)}
+                  className="w-full rounded-2xl border-2 border-sky-200 bg-skypale px-4 py-3 text-center font-display text-lg font-bold text-deep outline-none transition focus:border-sky-400 focus:bg-white"
+                />
+              </label>
 
-      <section>
-        <h2>your tickets</h2>
-        {tickets.length === 0 && <p>no ticket yet. start the game first.</p>}
-        <div className="tickets">
-          {tickets.map((ticket, ticketIndex) => (
-            <article className="ticket" key={ticketIndex}>
-              <h3>ticket {ticketIndex + 1}</h3>
-              <div className="grid">
-                {ticket.flat().map((number, cellIndex) => (
-                  <button
+              <p className="mt-7 text-center font-display text-xl font-extrabold text-deep">buy tickets</p>
+              <p className="text-center text-sm font-bold text-navy/60">100 coins each, max 2 per round</p>
+
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                {[1, 2].map((count) => (
+                  <motion.button
+                    key={count}
                     type="button"
-                    key={cellIndex}
-                    className={`cell ${number ? '' : 'empty'} ${isMarked(number) ? 'marked' : ''}`}
-                    onClick={() => toggleMark(number)}
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => setTicketCount(count)}
+                    className={`relative rounded-3xl border-2 p-4 text-left transition ${
+                      ticketCount === count
+                        ? 'border-mintdeep bg-mint/15 shadow-[0_10px_24px_rgba(47,180,127,0.25)]'
+                        : 'border-sky-200 bg-white hover:border-sky-300'
+                    }`}
                   >
-                    {number || ''}
-                  </button>
+                    {ticketCount === count && (
+                      <motion.span
+                        layoutId="ticket-check"
+                        className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-mintdeep text-sm font-extrabold text-white shadow"
+                      >
+                        ✓
+                      </motion.span>
+                    )}
+                    <span className="block text-3xl">{count === 1 ? '🎟️' : '🎟️🎟️'}</span>
+                    <span className="mt-2 block font-display text-lg font-extrabold text-deep">
+                      {count} ticket{count > 1 ? 's' : ''}
+                    </span>
+                    <span className="mt-1 flex items-center gap-1.5 text-sm font-extrabold text-navy/70">
+                      <Coin className="h-5 w-5 text-[10px]" /> {count * 100} coins
+                    </span>
+                  </motion.button>
                 ))}
               </div>
-            </article>
-          ))}
-        </div>
-      </section>
 
-      <section>
-        <h2>called numbers</h2>
-        <div className="called-numbers">
-          {called.map((number) => <span key={number}>{number}</span>)}
-        </div>
-      </section>
-    </main>
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={startGame}
+                className="mt-8 w-full rounded-full bg-gradient-to-r from-mint to-mintdeep py-4 font-display text-xl font-extrabold text-white shadow-[0_12px_24px_rgba(47,180,127,0.4),inset_0_-4px_0_rgba(0,0,0,0.15)]"
+              >
+                purchase &amp; play
+              </motion.button>
+              <p className="mt-4 text-center text-sm font-bold text-navy/60">{message}</p>
+              <p className="mt-auto pt-8 text-center text-xs font-bold text-navy/40">module 1: core game</p>
+            </motion.main>
+          ) : (
+            <motion.main
+              key="game"
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -40 }}
+              transition={{ duration: 0.28 }}
+              className="flex flex-1 flex-col px-5 pb-8 pt-10"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 rounded-full bg-skypale py-1 pl-1 pr-3 text-sm font-extrabold ring-1 ring-sky-200">
+                  <Coin className="h-6 w-6 text-xs" /> pot {pot}
+                </div>
+                <p className="text-sm font-extrabold text-navy/60">{called.length} / 90 called</p>
+                <button
+                  type="button"
+                  onClick={() => setShowBoard(true)}
+                  className="rounded-full bg-mintdeep px-3.5 py-1.5 text-sm font-extrabold text-white shadow transition hover:brightness-110 active:scale-95"
+                >
+                  full board
+                </button>
+              </div>
+
+              <div className="relative mx-auto mt-5 grid h-36 w-36 place-items-center">
+                <div className={`absolute inset-0 rounded-full border-4 border-dashed border-sky-300 ${rolling ? 'animate-spin-slow' : ''}`} />
+                <AnimatePresence mode="popLayout">
+                  <motion.div
+                    key={rolling ? 'rolling' : lastNumber || 'ready'}
+                    initial={{ scale: 0.4, rotate: -18, opacity: 0 }}
+                    animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                    exit={{ scale: 0.5, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 16 }}
+                    className={`grid h-28 w-28 place-items-center rounded-full font-display text-5xl font-extrabold text-white shadow-[0_16px_30px_rgba(11,79,113,0.35),inset_0_-8px_0_rgba(0,0,0,0.18),inset_0_8px_12px_rgba(255,255,255,0.35)] ${
+                      rolling
+                        ? 'animate-wiggle bg-gradient-to-br from-coral to-coraldeep'
+                        : 'bg-gradient-to-br from-sky-400 to-navy'
+                    }`}
+                  >
+                    {rolling ? '?' : lastNumber || 'go'}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              <div className="mt-3 flex min-h-9 items-center justify-center gap-1.5">
+                {called.slice(-6).map((number) => (
+                  <motion.span
+                    key={number}
+                    initial={{ scale: 0, y: 10 }}
+                    animate={{ scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+                    className={`grid h-8 w-8 place-items-center rounded-full text-xs font-extrabold ${
+                      number === lastNumber
+                        ? 'bg-navy text-white'
+                        : 'bg-skypale text-navy ring-1 ring-sky-200'
+                    }`}
+                  >
+                    {number}
+                  </motion.span>
+                ))}
+                {called.length === 0 && (
+                  <p className="text-sm font-bold text-navy/50">no numbers called yet</p>
+                )}
+              </div>
+
+              <p className="mt-2 min-h-6 text-center text-sm font-extrabold text-navy/70">{message}</p>
+
+              <div className="mt-4 space-y-5">
+                {tickets.map((ticket, ticketIndex) => (
+                  <motion.article
+                    key={ticketIndex}
+                    initial={{ opacity: 0, y: 24, rotate: ticketIndex ? 1 : -1 }}
+                    animate={{ opacity: 1, y: 0, rotate: 0 }}
+                    transition={{ delay: ticketIndex * 0.15, type: 'spring', stiffness: 180, damping: 18 }}
+                    className="relative rounded-2xl bg-white p-3 shadow-[0_10px_28px_rgba(11,79,113,0.14)] ring-1 ring-sky-100"
+                  >
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <p className="text-xs font-extrabold tracking-wider text-navy/50">
+                        ticket no. 00{ticketIndex + 1}
+                      </p>
+                      <p className="font-display text-xs font-bold italic text-sky-500">classic tambola</p>
+                    </div>
+                    <span className="absolute right-2 top-9 rounded-full bg-deep px-2.5 py-1 text-xs font-extrabold text-white opacity-40">
+                      claim
+                    </span>
+                    <div className="grid grid-cols-9 gap-1">
+                      {ticket.flat().map((number, cellIndex) => {
+                        const marked = isMarked(number);
+                        const justCalled = number === lastNumber;
+                        return (
+                          <motion.button
+                            type="button"
+                            key={cellIndex}
+                            whileTap={number ? { scale: 0.88 } : undefined}
+                            onClick={() => toggleMark(number)}
+                            className={`relative grid aspect-[4/5] place-items-center rounded-md font-display text-[15px] font-bold transition-colors ${
+                              !number
+                                ? 'bg-sky-50'
+                                : marked
+                                  ? 'bg-gradient-to-br from-mint to-mintdeep text-white shadow-inner'
+                                  : justCalled
+                                    ? 'bg-gold/40 text-deep ring-2 ring-gold'
+                                    : 'bg-skypale text-deep ring-1 ring-sky-200 hover:bg-sky-100'
+                            }`}
+                          >
+                            {number || ''}
+                            <AnimatePresence>
+                              {marked && (
+                                <motion.span
+                                  initial={{ scale: 2.2, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0, opacity: 0 }}
+                                  transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                                  className="pointer-events-none absolute inset-0 grid place-items-center text-lg"
+                                >
+                                  ⭕
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+
+              <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
+                <div>
+                  <p className="font-display font-extrabold text-deep">auto-mark</p>
+                  <p className="text-xs font-bold text-navy/60">
+                    {lastFive ? 'off for the last 5 turns' : 'host can switch this'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={lastFive}
+                  onClick={() => setAutoMark(!autoMark)}
+                  className={`relative h-8 w-14 rounded-full transition disabled:opacity-40 ${
+                    autoMarkOn ? 'bg-mintdeep' : 'bg-slate-300'
+                  }`}
+                  aria-label="toggle auto-mark"
+                >
+                  <motion.span
+                    layout
+                    transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                    className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow ${
+                      autoMarkOn ? 'right-1' : 'left-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={drawNumber}
+                disabled={!remaining.length || rolling}
+                className="mt-5 w-full rounded-full bg-gradient-to-r from-coral to-coraldeep py-4 font-display text-xl font-extrabold text-white shadow-[0_12px_24px_rgba(242,109,79,0.4),inset_0_-4px_0_rgba(0,0,0,0.15)] disabled:opacity-50"
+              >
+                {rolling ? 'drawing...' : remaining.length ? 'draw next number' : 'all numbers called'}
+              </motion.button>
+              <button
+                type="button"
+                onClick={resetGame}
+                className="mt-3 w-full rounded-full bg-white py-3 font-display font-extrabold text-navy ring-2 ring-sky-200 transition hover:bg-skypale active:scale-[0.98]"
+              >
+                end game
+              </button>
+            </motion.main>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showBoard && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-20 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
+              onClick={() => setShowBoard(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.8, y: 30 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.85, y: 20, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                className="w-full max-w-[380px] rounded-[1.75rem] bg-white p-5 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-display text-2xl font-extrabold text-deep">full board</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowBoard(false)}
+                    className="grid h-8 w-8 place-items-center rounded-full bg-coral/20 font-extrabold text-coraldeep transition hover:bg-coral/40 active:scale-90"
+                    aria-label="close board"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="grid grid-cols-10 gap-1.5">
+                  {range(1, 90).map((number) => (
+                    <span
+                      key={number}
+                      className={`grid aspect-square place-items-center rounded-full text-[11px] font-extrabold ${
+                        calledSet.has(number)
+                          ? number === lastNumber
+                            ? 'bg-coraldeep text-white'
+                            : 'bg-navy text-white'
+                          : 'bg-skypale text-navy/40 ring-1 ring-sky-100'
+                      }`}
+                    >
+                      {number}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-4 text-center text-sm font-bold text-navy/60">
+                  {called.length} of 90 numbers called
+                </p>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }

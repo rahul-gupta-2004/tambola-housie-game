@@ -1,6 +1,6 @@
 # tambola housie game
 
-a short and simple tambola housie game built with react. everything visible in the game is in lowercase.
+a short and simple tambola housie game built with react, tailwind css and framer motion animations. ui inspired by the classic tambola behance design: sky blue header, hexagon logo badge, mint and coral pill buttons, light blue ticket grids and a full board modal. everything visible in the game is in lowercase.
 
 ## module plan
 
