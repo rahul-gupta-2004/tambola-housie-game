@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { PRIZES, prizeReady, prizeProgress } from './prizes.js';
+import RoomPanel from './RoomPanel.jsx';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -125,6 +126,7 @@ export default function App() {
   );
   const [claimLog, setClaimLog] = useState([]);
   const [tab, setTab] = useState('game');
+  const [view, setView] = useState('player');
   const rollTimer = useRef(null);
 
   const lastFive = called.length >= 85;
@@ -257,6 +259,8 @@ export default function App() {
       colors: ['#63d6a4', '#ff8a70', '#38bdf8', '#ffc53d']
     });
   }
+
+  const hits = [...ticketNumbers].filter((n) => calledSet.has(n)).length;
 
   const isMarked = (number) =>
     Boolean(number) &&
@@ -625,6 +629,17 @@ export default function App() {
                   </div>
                 )}
               </div>
+
+
+              <RoomPanel
+                view={view}
+                setView={setView}
+                called={called}
+                lastNumber={lastNumber}
+                hits={hits}
+                onCoins={(amount) => setCoins((value) => value + amount)}
+                setMessage={setMessage}
+              />
 
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
                 <div>
