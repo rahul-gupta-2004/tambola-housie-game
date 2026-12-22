@@ -5,6 +5,7 @@ import { PRIZES, prizeReady, prizeProgress } from './prizes.js';
 import RoomPanel from './RoomPanel.jsx';
 import CoinsPanel from './CoinsPanel.jsx';
 import MiniGamesPanel from './MiniGamesPanel.jsx';
+import SummaryPanel from './SummaryPanel.jsx';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -400,7 +401,7 @@ export default function App() {
                 purchase &amp; play
               </motion.button>
               <p className="mt-4 text-center text-sm font-bold text-navy/60">{message}</p>
-              <p className="mt-auto pt-8 text-center text-xs font-bold text-navy/40">module 1: core game</p>
+              <p className="mt-auto pt-8 text-center text-xs font-bold text-navy/40">all 6 modules complete</p>
             </motion.main>
           ) : (
             <motion.main
@@ -680,6 +681,20 @@ export default function App() {
                 onCoins={(amount) => setCoins((value) => value + amount)}
                 setMessage={setMessage}
                 gameOver={Boolean(claims.fullhouse) || called.length >= 90}
+              />
+
+
+              <SummaryPanel
+                name={name.trim().toLowerCase()}
+                coins={coins}
+                pot={pot}
+                claims={claims}
+                bogeys={bogeys}
+                claimLog={claimLog}
+                hits={hits}
+                calledCount={called.length}
+                gameOver={Boolean(claims.fullhouse) || called.length >= 90}
+                onPlayAgain={resetGame}
               />
 
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
