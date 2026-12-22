@@ -1,0 +1,6 @@
+[
+  { "q": "how many numbers are on one tambola ticket?", "options": ["10", "15", "20"], "answer": "15" },
+  { "q": "which number is called legs eleven?", "options": ["7", "11", "21"], "answer": "11" },
+  { "q": "how many rows does a ticket have?", "options": ["3", "4", "5"], "answer": "3" },
+  { "q": "what is the highest tambola number?", "options": ["99", "100", "90"], "answer": "90" }
+]
