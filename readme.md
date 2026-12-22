@@ -4,6 +4,14 @@ real-time multiplayer tambola for 10 to 15 friends and family, remote or in one 
 react + vite + tailwind css client, node + express + socket.io authoritative server.
 no ml, no supabase. ui inspired by the classic tambola behance design, everything lowercase.
 
+## play live
+
+https://tambola-housie-game.onrender.com
+
+host creates a room and shares the 4 letter code, friends join from their phones.
+deployed on render free tier, so the first open after a break can take up to a minute to wake up.
+rooms live in server memory, so a restart clears active rooms.
+
 ## run
 
 ```bash
