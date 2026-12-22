@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { PRIZES, prizeReady, prizeProgress } from './prizes.js';
 import RoomPanel from './RoomPanel.jsx';
+import CoinsPanel from './CoinsPanel.jsx';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -127,6 +128,8 @@ export default function App() {
   const [claimLog, setClaimLog] = useState([]);
   const [tab, setTab] = useState('game');
   const [view, setView] = useState('player');
+  const [sideBet, setSideBet] = useState(null);
+  const [owned, setOwned] = useState(null);
   const rollTimer = useRef(null);
 
   const lastFive = called.length >= 85;
@@ -157,6 +160,8 @@ export default function App() {
     setTicketMiniWin({});
     setBogeys(0);
     setClaimLog([]);
+    setSideBet(null);
+    setOwned(null);
     setTab('game');
     setScreen('game');
     setMessage(`${name.trim().toLowerCase() || 'player'} is in. host, draw the first number.`);
@@ -177,6 +182,17 @@ export default function App() {
       setRemaining(rest);
       setCalled(nextCalled);
       setRolling(false);
+      if (sideBet) {
+        const won = (number % 2 === 1) === (sideBet === 'odd');
+        if (won) setCoins((value) => value + 40);
+        setSideBet(null);
+        if (won) setMessage(`side bet won, ${number} is ${sideBet}. plus 40 coins.`);
+      }
+      if (owned && owned.number === number) {
+        setCoins((value) => value + owned.bid * 2);
+        setMessage(`your auction number ${number} landed. plus ${owned.bid * 2} coins.`);
+        setOwned(null);
+      }
       if (ticketNumbers.has(number)) {
         setMessage(`number ${number}. that one is on your ticket.`);
         confetti({
@@ -261,6 +277,9 @@ export default function App() {
   }
 
   const hits = [...ticketNumbers].filter((n) => calledSet.has(n)).length;
+  const fullHouseReady = tickets.some(
+    (ticket) => ticket.flat().filter(Boolean).filter((n) => calledSet.has(n)).length >= 14
+  );
 
   const isMarked = (number) =>
     Boolean(number) &&
@@ -639,6 +658,19 @@ export default function App() {
                 hits={hits}
                 onCoins={(amount) => setCoins((value) => value + amount)}
                 setMessage={setMessage}
+              />
+
+
+              <CoinsPanel
+                coins={coins}
+                setCoins={setCoins}
+                called={called}
+                sideBet={sideBet}
+                setSideBet={setSideBet}
+                owned={owned}
+                setOwned={setOwned}
+                setMessage={setMessage}
+                fullHouseReady={fullHouseReady}
               />
 
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
