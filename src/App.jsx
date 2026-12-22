@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { PRIZES, prizeReady, prizeProgress } from './prizes.js';
 import RoomPanel from './RoomPanel.jsx';
 import CoinsPanel from './CoinsPanel.jsx';
+import MiniGamesPanel from './MiniGamesPanel.jsx';
 
 const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
 const range = (start, end) =>
@@ -671,6 +672,14 @@ export default function App() {
                 setOwned={setOwned}
                 setMessage={setMessage}
                 fullHouseReady={fullHouseReady}
+              />
+
+
+              <MiniGamesPanel
+                calledCount={called.length}
+                onCoins={(amount) => setCoins((value) => value + amount)}
+                setMessage={setMessage}
+                gameOver={Boolean(claims.fullhouse) || called.length >= 90}
               />
 
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-skypale px-4 py-3 ring-1 ring-sky-100">
