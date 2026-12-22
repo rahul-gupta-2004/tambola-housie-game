@@ -1,61 +1,12 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tambola housie</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="app">
-    <header>
-      <p class="tag">module 1: core game</p>
-      <h1>tambola housie</h1>
-      <p>buy tickets, call numbers and mark your ticket.</p>
-    </header>
-
-    <section class="panel setup">
-      <label>
-        player name
-        <input id="player-name" value="rahul" maxlength="20">
-      </label>
-      <label>
-        tickets
-        <select id="ticket-count">
-          <option value="1">1 ticket - 100 coins</option>
-          <option value="2">2 tickets - 200 coins</option>
-        </select>
-      </label>
-      <button id="start-game">start game</button>
-    </section>
-
-    <section class="stats">
-      <div><span>coins</span><strong id="coins">500</strong></div>
-      <div><span>pot</span><strong id="pot">0</strong></div>
-      <div><span>called</span><strong id="called-count">0 / 90</strong></div>
-      <div><span>last number</span><strong id="last-number">-</strong></div>
-    </section>
-
-    <section class="panel controls">
-      <button id="draw-number" disabled>draw next number</button>
-      <label class="toggle">
-        <input id="auto-mark" type="checkbox" checked>
-        auto-mark
-      </label>
-      <button id="reset-game" class="soft">reset</button>
-      <p id="message">start the game to buy your ticket.</p>
-    </section>
-
-    <section>
-      <h2>your tickets</h2>
-      <div id="tickets" class="tickets"></div>
-    </section>
-
-    <section>
-      <h2>called numbers</h2>
-      <div id="called-numbers" class="called-numbers"></div>
-    </section>
-  </main>
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tambola housie</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
