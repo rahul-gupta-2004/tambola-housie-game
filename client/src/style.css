@@ -1,0 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@600;700;800;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Baloo 2", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+  --color-navy: #0b4f71;
+  --color-deep: #083a56;
+  --color-skysoft: #a8dcf5;
+  --color-skypale: #e8f6fd;
+  --color-mint: #63d6a4;
+  --color-mintdeep: #2fb47f;
+  --color-coral: #ff8a70;
+  --color-coraldeep: #f26d4f;
+  --color-gold: #ffc53d;
+}
+
+body {
+  font-family: var(--font-body);
+  background: #dff3fd;
+}
+
+.hexagon {
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-14px) rotate(var(--tilt, 0deg)); }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+.animate-floaty { animation: floaty 5s ease-in-out infinite; }
+.animate-spin-slow { animation: spin-slow 14s linear infinite; }
+.animate-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+
+html { scroll-behavior: smooth; }
+body { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+::selection { background: #a8dcf5; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-floaty, .animate-spin-slow, .animate-wiggle { animation: none; }
+  html { scroll-behavior: auto; }
+}

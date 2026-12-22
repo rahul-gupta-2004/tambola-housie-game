@@ -1,33 +1,67 @@
 # tambola housie game
 
-a short and simple tambola housie game built with react, tailwind css and framer motion animations. ui inspired by the classic tambola behance design: sky blue header, hexagon logo badge, mint and coral pill buttons, light blue ticket grids and a full board modal. everything visible in the game is in lowercase.
-
-## module plan
-
-1. core game: room, 500 starting coins, 1 or 2 tickets at 100 coins each, valid 3x9 tickets with 15 numbers, dynamic pot, number caller, called-number board, marking, host auto-mark toggle that turns off for the last 5 turns
-2. prizes and pot split - done: host manages the dynamic pot split, early 5, four corners, star, breakfast lunch dinner, golden number drawn before the game, one mini-dividend per ticket, then full house, anti-lag claim race, chain reaction tie settle by coin flip, rock paper scissors or split, bogey penalties
-3. dual view and room feel - done: host tv view plus player phone view, live reactions, soundboard, custom number callouts and audios, name that tune caller, temperature check hot or cold, avatar emotion sync
-4. betting and coins - done: side bet predictor for 20 coins on odd or even, number auction for a lucky number, live betting wall with 10 coin bets before the last 20 numbers, all or nothing final call, no-bet slot machine refill up to the 1000 coin cap
-5. mini games and bonuses - done: quiz intermission every 10 to 15 turns with spin the wheel mcq, scratch card ticket, birthday bonus, after party spin
-6. summary and polish - done: end of game summary cards for luckiest player, fastest finger, biggest spender and most bogeys, hall of shame mini-tab, final polish
-
-## module 1
-
-- every player starts with 500 digital coins
-- every player can buy 1 or 2 tickets
-- one ticket costs 100 coins
-- every ticket has 3 rows, 9 columns and 15 numbers
-- host can draw the next number
-- called numbers are marked on tickets
-- pot increases by 100 coins for every ticket bought
-- auto-mark can be switched on or off by the host
-- auto-mark is disabled for the last 5 turns, then tap numbers to mark them
+real-time multiplayer tambola for 10 to 15 friends and family, remote or in one room.
+react + vite + tailwind css client, node + express + socket.io authoritative server.
+no ml, no supabase. ui inspired by the classic tambola behance design, everything lowercase.
 
 ## run
 
 ```bash
-npm install
-npm run dev
+npm --prefix server install
+npm --prefix client install
+npm run build
+npm start
 ```
 
-then open the local link shown in the terminal.
+then open http://localhost:4000. host creates a room, shares the 4 letter code,
+guests join with name, avatar and optional birthday flag. no signup.
+for dev with hot reload: `npm run dev:server` and `npm run dev:client` in two terminals.
+
+routes: `/play/:roomCode` player phone view, `/host/:roomCode` host tv view.
+
+## how it works
+
+- server is the single source of truth: in-memory `Map<roomCode, RoomState>`,
+  pure logic in `server/src/engine/` (ticketGen, dividendCheck, wallet, claimRace)
+- reconnects: random `playerToken` in localStorage rebinds and emits `room:sync`
+- `clientEventId` on buys, bets and claims prevents double-charging on retries
+- wallet clamped 0 to 1000 by one `updateWallet` helper, start 500 coins
+- tickets 100 coins, min 1 max 2, valid 3x9 with 15 numbers, 5 per row
+- main tickets have a silver scratch-card coating, rub to reveal
+- dividends: early 5, four corners, star, breakfast / lunch / dinner
+  (column bands 1-3, 4-6, 7-9), golden number, full house.
+  one mini-dividend per player before full house
+- claims validated server-side with a 400ms grace window; 2+ valid claims
+  trigger a chain reaction settled by coin flip, rock paper scissors or split
+- all-or-nothing final call: 10 second prompt to double or split full house
+- host auto-mark toggle, forced off for the last 5 turns
+- reactions, soundboard, temperature check, avatar emotion sync, birthday bonus,
+  hall of shame, summary cards (luckiest, fastest finger, biggest spender, most bogeys)
+- side bet predictor 20 coins odd/even, number auction, live betting wall 10 coins,
+  slot machine refill once per round, quiz intermission every 12 calls,
+  name that tune for 25 coins, after-party spin
+- custom callouts per number plus classic lingo, optional web speech voice
+
+## structure
+
+```text
+tambola/
+├── client/                  # react + vite
+│   └── src/
+│       ├── components/      # ScratchTicket
+│       ├── pages/ hooks/ state/
+│       └── App.jsx
+└── server/                  # node + express + socket.io
+    └── src/
+        ├── index.js
+        ├── socket/          # event handlers
+        ├── engine/          # pure logic
+        ├── store/           # in-memory room map
+        └── data/            # callouts, quizzes, songs
+```
+
+## test
+
+```bash
+npm test
+```
