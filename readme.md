@@ -19,6 +19,14 @@ for dev with hot reload: `npm run dev:server` and `npm run dev:client` in two te
 
 routes: `/play/:roomCode` player phone view, `/host/:roomCode` host tv view.
 
+## deploy (so friends can join from their phones)
+
+`render.yaml` is ready: on render.com choose new > blueprint, pick this repo,
+deploy. one free web service builds the client and runs the socket server,
+health check is `/health`. share the render url, host creates a room,
+friends join with the 4 letter code. rooms live in server memory, so a
+restart or free-tier sleep clears active rooms.
+
 ## how it works
 
 - server is the single source of truth: in-memory `Map<roomCode, RoomState>`,
